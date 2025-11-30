@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Rekomendasi Menu Sehat</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 20px; }
+    input, select, button { margin: 8px 0; padding: 8px; width: 100%; box-sizing: border-box; }
+    #hasil, #riwayat { margin-top: 20px; padding: 15px; background: #f0f8ff; border-radius: 8px; }
+    h2 { color: #2e7d32; }
+  </style>
+</head>
+<body>
+  <h1>🍽️ Sistem Rekomendasi Menu Sehat</h1>
+  <form id="formRekomendasi">
+    <input type="number" id="usia" placeholder="Usia (tahun)" min="10" max="100" required>
+    <input type="number" id="bb" placeholder="Berat Badan (kg)" min="30" max="150" required>
+    <input type="number" id="tb" placeholder="Tinggi Badan (cm)" min="100" max="220" required>
+    <select id="aktivitas" required>
+      <option value="">Pilih Tingkat Aktivitas</option>
+      <option value="1.2">Ringan (jarang olahraga)</option>
+      <option value="1.55">Sedang (olahraga 3-5x/minggu)</option>
+      <option value="1.725">Berat (olahraga setiap hari)</option>
+    </select>
+    <select id="preferensi" required>
+      <option value="">Preferensi Makanan</option>
+      <option value="tinggi_protein">Tinggi Protein</option>
+      <option value="rendah_karbo">Rendah Karbohidrat</option>
+      <option value="vegetarian">Vegetarian</option>
+    </select>
+    <button type="submit">Dapatkan Rekomendasi</button>
+  </form>
+
+  <div id="hasil"></div>
+  <div id="riwayat"><h3>Riwayat Rekomendasi</h3><ul id="listRiwayat"></ul></div>
+
+  <script>
+    // Dataset latih sederhana (profil → menu)
+    const dataset = [
+      { kalori: 2000, preferensi: 'tinggi_protein', menu: 'Grilled Chicken with Quinoa', nutrisi: '450 kcal, 35g protein' },
+      { kalori: 1800, preferensi: 'rendah_karbo', menu: 'Avocado & Egg Bowl', nutrisi: '400 kcal, 8g karbo' },
+      { kalori: 2200, preferensi: 'tinggi_protein', menu: 'Salmon with Sweet Potato', nutrisi: '500 kcal, 40g protein' },
+      { kalori: 1600, preferensi: 'vegetarian', menu: 'Tofu Stir Fry', nutrisi: '380 kcal, 20g protein' },
+      { kalori: 2000, preferensi: 'vegetarian', menu: 'Lentil Soup with Whole Bread', nutrisi: '420 kcal, 18g protein' }
+    ];
+
+    // Fungsi hitung kebutuhan kalori (Mifflin-St Jeor untuk pria, estimasi)
+    function hitungKalori(usia, bb, tb, aktivitas) {
+      const bmr = 10 * bb + 6.25 * tb - 5 * usia + 5;
+      return Math.round(bmr * aktivitas);
+    }
+
+    // KNN Sederhana (jarak Euclidean berdasarkan kalori)
+    function knnPredict(kaloriTarget, preferensi) {
+      const filtered = dataset.filter(d => d.preferensi === preferensi);
+      if (filtered.length === 0) return dataset[0]; // fallback
+
+      filtered.sort((a, b) => Math.abs(a.kalori - kaloriTarget) - Math.abs(b.kalori - kaloriTarget));
+      return filtered[0]; // ambil yang paling dekat
+    }
+
+    // Simpan ke localStorage
+    function simpanRiwayat(teks) {
+      let riwayat = JSON.parse(localStorage.getItem('riwayatRekom')) || [];
+      riwayat.push(teks);
+      localStorage.setItem('riwayatRekom', JSON.stringify(riwayat));
+      tampilkanRiwayat();
+    }
+
+    function tampilkanRiwayat() {
+      const list = document.getElementById('listRiwayat');
+      const riwayat = JSON.parse(localStorage.getItem('riwayatRekom')) || [];
+      list.innerHTML = riwayat.map(item => `<li>${item}</li>`).join('');
+    }
+
+    document.getElementById('formRekomendasi').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const usia = parseInt(document.getElementById('usia').value);
+      const bb = parseInt(document.getElementById('bb').value);
+      const tb = parseInt(document.getElementById('tb').value);
+      const aktivitas = parseFloat(document.getElementById('aktivitas').value);
+      const preferensi = document.getElementById('preferensi').value;
+
+      const kebutuhanKalori = hitungKalori(usia, bb, tb, aktivitas);
+      const rekomendasi = knnPredict(kebutuhanKalori, preferensi);
+
+      const hasilHTML = `
+        <h2>✅ Rekomendasi Anda:</h2>
+        <p><strong>Menu:</strong> ${rekomendasi.menu}</p>
+        <p><strong>Nutrisi:</strong> ${rekomendasi.nutrisi}</p>
+        <p><em>Kebutuhan kalori harian Anda: ~${kebutuhanKalori} kcal</em></p>
+      `;
+      document.getElementById('hasil').innerHTML = hasilHTML;
+
+      const riwayatTeks = `${new Date().toLocaleTimeString()} - ${rekomendasi.menu}`;
+      simpanRiwayat(riwayatTeks);
+    });
+
+    // Muat riwayat saat halaman dibuka
+    tampilkanRiwayat();
+  </script>
+</body>
+</html>
